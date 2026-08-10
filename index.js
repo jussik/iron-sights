@@ -6,8 +6,10 @@
  * @prop {string} ammo
  * @prop {string} bearing
  * @prop {string} distance
+ * @prop {string} maxElevation
  * @prop {string} charges
  * @prop {string} elevation
+ * @prop {string} time
  * @prop {string} barrel
  */
 
@@ -52,6 +54,8 @@ class Page {
         
         this.inputsForm.elements.distance.addEventListener("input",
             () => this.#distanceChanged(this.#getInputData()));
+        this.inputsForm.elements.maxElevation.addEventListener("input",
+            () => this.#distanceChanged(this.#getInputData()));
         this.inputsForm.elements.chargeset.addEventListener("change",
             () => this.#chargesChanged(this.#getInputData()));
         this.inputsForm.addEventListener("submit",
@@ -68,7 +72,14 @@ class Page {
     
     /** @param {CardData} inputs */
     #getMinCharges(inputs) {
-        return Math.min(Math.max(Math.ceil((inputs.distance || 0) / 5), 1), 6);
+        return this.#getChargesAtElevation(inputs.distance, 60);
+    }
+    
+    #getChargesAtElevation(distance, maxElevation) {
+        if (!maxElevation)
+            return null;
+        const ratio = 60 / maxElevation;
+        return Math.min(Math.max(Math.ceil(ratio * (distance || 0) / 5), 1), 6);
     }
 
     /** @param {CardData} inputs */
@@ -76,6 +87,11 @@ class Page {
         const newMinCharges = this.#getMinCharges(inputs);
         if (newMinCharges !== this.minCharges) {
             this.#minChargesChanged(inputs, newMinCharges);
+            inputs = this.#getInputData();
+        }
+        const recommendedCharges = this.#getChargesAtElevation(inputs.distance, inputs.maxElevation);
+        if (recommendedCharges != null && +inputs.charges !== recommendedCharges) {
+            this.inputsForm.elements.charges.value = recommendedCharges;
             inputs = this.#getInputData();
         }
         this.#updateElevation(inputs);
@@ -132,6 +148,7 @@ class Page {
         // support commas as decimals
         data.bearing = data.bearing.replaceAll(",", ".");
         data.distance = data.distance.replaceAll(",", ".");
+        data.maxElevation = data.maxElevation.replaceAll(",", ".");
         // outputs not included in FormData
         data.elevation = this.inputsForm.elements.elevation.value;
         data.time = this.inputsForm.elements.time.value;

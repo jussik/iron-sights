@@ -92,7 +92,7 @@
     </style>
 </head>
 <body>
-<form id="theme-form">
+<form id="theme-form" autocomplete="off">
     <fieldset id="themeset">
         <label>
             <input type="radio" name="theme" value="light dark" checked> Auto
@@ -108,7 +108,7 @@
 <div id="page">
     <h1>Iron Sights</h1>
     <div id="main-split">
-        <form id="inputs">
+        <form id="inputs" autocomplete="off">
             <label>
                 <span>Target</span>
                 <input type="text" name="target" autofocus>
@@ -147,6 +147,13 @@
             <label>
                 <span>Distance (km)</span>
                 <input type="text" inputmode="decimal" name="distance">
+            </label>
+            <label>
+                <span>
+                    <abbr title="Adds extra charges when elevation exceeds this angle">Max elevation</abbr>
+                    (&deg;)
+                </span>
+                <input type="text" inputmode="decimal" name="maxElevation">
             </label>
             <div>
                 <span>Charges</span>
@@ -242,7 +249,7 @@
         </template>
         
         <template id="card-template">
-            <form class="card">
+            <form class="card" autocomplete="off">
                 <div class="card-heading">
                     <span>
                         [<output name="charges"></output>]
