@@ -323,18 +323,18 @@ class Page {
             });
         }
         function hex(mid) {
+            const cy = yOffset - (mid + 7.5);
             const hex = {
-                cx: 5,
-                cy: yOffset - (mid + 7.5),
-                r: 1.5,
+                d: "M0,1.5 L1.3,.75 L1.3,-.75 L0,-1.5 L-1.3,-.75 L-1.3,0.75 z",
                 fill: "rgba(255,255,255,0.4)",
                 stroke: "rgba(0,0,0,0.6)",
-                "stroke-width": 0.2
-            };
-            append("circle", hex);
-            append("circle", {
+                "stroke-width": 0.2,
+                transform: `translate(5, ${cy})`,
+            }
+            append("path", hex);
+            append("path", {
                 ...hex,
-                cx: 15
+                transform: `translate(15, ${cy})`,
             });
         }
         for (let i = 0; i < 5 ; i++) {
