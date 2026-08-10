@@ -1,0 +1,274 @@
+<html lang="en">
+<head>
+    <title>Iron Sights</title>
+    <meta id="theme-meta" name="color-scheme" content="light dark">
+    <style>
+        body {
+            font-family: sans-serif;
+            margin: 0;
+            background-color: light-dark(#ddd8cc, #333);
+        }
+        
+        #theme-form {
+            position: fixed;
+            top: 5px;
+            right: 10px;
+        }
+        #themeset {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #page {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        #main-split {
+            display: flex;
+            flex-direction: row;
+            gap: 20px;
+            align-items: start;
+        }
+        
+        #inputs {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 400px;
+        }
+        #inputs > * > span:first-child {
+            font-weight: bold;
+            text-align: right;
+            display: inline-block;
+            width: 130px;
+        }
+        fieldset {
+            all: unset;
+        }
+        label.disabled {
+            opacity: 0.3;
+        }
+        
+        #cards-table .barrel-colgroup {
+            width: 250px;
+        }
+        #cards-table .cursors-colgroup {
+            width: 100px;
+        }
+        #cards-table .confirmed-colgroup {
+            width: 22px;
+        }
+        #cards-table .confirmed-column > label {
+            writing-mode: vertical-lr;
+            text-orientation: sideways;
+        }
+        .card {
+            margin: 0;
+            padding: 5px;
+            border: 1px solid light-dark(#aaa, #666);
+            border-radius: 4px;
+            background-color: light-dark(#eee8dd, #444);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .card > div {
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .svg-container {
+            width: 100px;
+            border: 1px solid light-dark(#aaa, #666);
+            border-radius: 4px;
+            background-color: light-dark(#dddfdd, #555a55);
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+<form id="theme-form">
+    <fieldset id="themeset">
+        <label>
+            <input type="radio" name="theme" value="light dark" checked> Auto
+        </label>
+        <label>
+            <input type="radio" name="theme" value="light"> Light
+        </label>
+        <label>
+            <input type="radio" name="theme" value="dark"> Dark
+        </label>
+    </fieldset>
+</form>
+<div id="page">
+    <h1>Iron Sights</h1>
+    <div id="main-split">
+        <form id="inputs">
+            <label>
+                <span>Target</span>
+                <input type="text" name="target" autofocus>
+            </label>
+            <label>
+                <span>Ammo</span>
+                <input type="text" name="ammo" list="ammo-types" value="EMPT">
+                <datalist id="ammo-types">
+                    <option value="EMPT"></option>
+                    <option value="AP"></option>
+                    <option value="APHE"></option>
+                    <option value="ATMC"></option>
+                    <option value="CLMN"></option>
+                    <option value="CYAN"></option>
+                    <option value="DRIL"></option>
+                    <option value="EQKE"></option>
+                    <option value="FLCH"></option>
+                    <option value="HCHE"></option>
+                    <option value="HE"></option>
+                    <option value="INCN"></option>
+                    <option value="LE"></option>
+                    <option value="PLCM"></option>
+                    <option value="PHGN"></option>
+                    <option value="PRPG"></option>
+                    <option value="SMK"></option>
+                    <option value="STAR"></option>
+                    <option value="TEAR"></option>
+                    <option value="THRM"></option>
+                    <option value="WP"></option>
+                </datalist>
+            </label>
+            <label>
+                <span>Bearing (&deg;)</span>
+                <input type="text" inputmode="decimal" name="bearing">
+            </label>
+            <label>
+                <span>Distance (km)</span>
+                <input type="text" inputmode="decimal" name="distance">
+            </label>
+            <div>
+                <span>Charges</span>
+                <fieldset id="chargeset">
+                    <label>
+                        <input type="radio" name="charges" value="1" checked> 1
+                    </label>
+                    <label>
+                        <input type="radio" name="charges" value="2"> 2
+                    </label>
+                    <label>
+                        <input type="radio" name="charges" value="3"> 3
+                    </label>
+                    <label>
+                        <input type="radio" name="charges" value="4"> 4
+                    </label>
+                    <label>
+                        <input type="radio" name="charges" value="5"> 5
+                    </label>
+                    <label>
+                        <input type="radio" name="charges" value="6"> 6
+                    </label>
+                </fieldset>
+            </div>
+            <div>
+                <span>Elevation (&deg;)</span>
+                <output name="elevation"></output>
+            </div>
+            <div>
+                <span>Flight time (s)</span>
+                <output name="time"></output>
+            </div>
+            <div>
+                <span>Barrel</span>
+                <span>
+                    <label>
+                        <input type="radio" name="barrel" value="auto" checked> Auto
+                    </label>
+                    <label>
+                        <input type="radio" name="barrel" value="left"> Left
+                    </label>
+                    <label>
+                        <input type="radio" name="barrel" value="right"> Right
+                    </label>
+                </span>
+            </div>
+            <div>
+                <span></span>
+                <button type="submit">Create card</button>
+            </div>
+        </form>
+        
+        <table id="cards-table">
+            <colgroup>
+                <col class="barrel-colgroup" />
+                <col class="cursors-colgroup" />
+                <col class="barrel-colgroup" />
+                <col class="confirmed-colgroup" />
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>Left barrel</th>
+                    <th></th>
+                    <th>Right barrel</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            </tbody>
+            <tfoot class="hidden">
+            <tr>
+                <td colspan="3">
+                    <button type="button" id="clear-confirmed">Clear confirmed</button>
+                </td>
+            </tr>
+            </tfoot>
+        </table>
+        
+        <template id="row-template">
+            <tr>
+                <td class="card-column"></td>
+                <td class="elevation-column">
+                    <div class="svg-container"></div>
+                </td>
+                <td class="card-column"></td>
+                <td class="confirmed-column">
+                    <label>
+                        <input type="checkbox">
+                        Confirmed
+                    </label>
+                </td>
+            </tr>
+        </template>
+        
+        <template id="card-template">
+            <form class="card">
+                <div class="card-heading">
+                    <span>
+                        [<output name="charges"></output>]
+                        <output name="ammo"></output>
+                    </span>
+                    <output name="target"></output>
+                </div>
+                <div class="card-inputs">
+                    <output name="elevation"></output>
+                    <output name="bearing"></output>
+                </div>
+                <div class="card-distance">
+                    <output name="distance"></output>
+                    <output name="time"></output>
+                </div>
+                <div class="card-buttons">
+                    <label>
+                        <input type="checkbox" name="confirmed" class="confirmed_chk">
+                        Confirmed
+                    </label>
+                    <button name="remove_btn" type="button">Remove</button>
+                </div>
+            </form>
+        </template>
+    </div>
+</div>
+<script src="index.js"></script>
+</body>
+</html>
