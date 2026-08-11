@@ -4,6 +4,6 @@ An Iron Nest firing solution planner.
 
 ## TODO
 
-- localStorage
+- input validation
 - specify time of arrival to calculate firing time
 - allow editing of existing cards

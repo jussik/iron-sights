@@ -13,6 +13,15 @@
  * @prop {string} barrel
  */
 
+/**
+ * @typedef PageState
+ * @prop {CardData} inputs
+ * @prop {Record<string, CardData>} cards
+ * @prop {string[]} confirmed
+ * @prop {(string|null)[][]} rows
+ * @prop {string} theme
+ */
+
 /** Flight times in seconds at 60deg, indexed by charges - 1 */
 const maxFlightTimes = [
     23.9,
@@ -33,10 +42,17 @@ export class Page {
     /** @type {HTMLElement} */
     rowTemplate = document.getElementById("row-template").content.firstElementChild;
     
+    loading = true;
     minCharges = 1;
     chargeOffset = 0;
     
-    constructor() {
+    /** @type {Record<string, CardData>} */
+    cards = {};
+    
+    /** @param {PageState|null} savedState */
+    constructor(savedState) {
+        this.#loadState(savedState);
+        
         const inputs = this.#getInputData();
         this.minCharges = this.#getMinCharges(inputs);
         this.chargeOffset = inputs.charges - this.minCharges;
@@ -55,6 +71,7 @@ export class Page {
             () => this.removeConfirmed());
         document.getElementById("clear-all").addEventListener("click",
             () => this.removeAll());
+        document.addEventListener("change", () => this.saveState());
         
         this.#registerFooterDropTargets();
         
@@ -63,6 +80,40 @@ export class Page {
         themeMeta.content = themeForm.elements.theme.value;
         document.getElementById("themeset").addEventListener("change",
             ev => themeMeta.content = ev.target.value);
+        
+        this.loading = false;
+    }
+
+    static persistedFields = ["target", "ammo", "bearing", "distance", "maxElevation", "charges", "barrel"];
+    #loadState(savedState) {
+        if (!savedState)
+            return;
+
+        for (const fieldName of Page.persistedFields) {
+            const value = savedState.inputs?.[fieldName];
+            if (value != null) {
+                this.inputsForm.elements[fieldName].value = value;
+            }
+        }
+        
+        for (const row of savedState.rows || []) {
+            const tr = this.addRow();
+            const tds = tr.querySelectorAll(".card-column");
+            for (let i = 0; i < row.length; i++) {
+                const cardId = row[i];
+                const cardData = cardId && savedState.cards?.[cardId];
+                if (cardData) {
+                    const cardElem = this.createCard(cardData);
+                    tds[i].appendChild(cardElem);
+                    if (savedState.confirmed?.includes(cardId)) {
+                        cardElem.elements.confirmed.checked = true;
+                    }
+                }
+            }
+        }
+        
+        if (savedState.theme)
+            document.getElementById("theme-form").elements.theme.value = savedState.theme;
     }
     
     /** @param {CardData} inputs */
@@ -199,6 +250,10 @@ export class Page {
         const hasRows = this.cardsTable.childElementCount > 0;
         document.getElementById("cards-table").tFoot.classList.toggle("hidden", !hasRows);
     }
+    
+    #generateId() {
+        return Math.random().toString(36).slice(2);
+    }
 
     static cellIdMimeType = "application/x-iron-sights-cell-id";
     addRow() {
@@ -214,7 +269,7 @@ export class Page {
             .forEach(chk => chk.checked = confirmInput.checked));
         
         tr.querySelectorAll(".card-column").forEach(td => {
-            const cellId = Math.random().toString(36).slice(2);
+            const cellId = this.#generateId();
             td.dataset.cellId = cellId;
             td.classList.add("cell-id-" + cellId);
             
@@ -235,6 +290,8 @@ export class Page {
         });
         
         this.cardsTable.appendChild(tr);
+        this.#updateTableFooter();
+        
         return tr;
     }
     
@@ -256,6 +313,8 @@ export class Page {
         if (!this.removeRowIfEmpty(srcTr)) {
             this.updateRowCursors(srcTr);
         }
+        
+        this.saveState();
     }
     
     /** @param {CardData?} cardData */
@@ -276,7 +335,7 @@ export class Page {
         cardElement.elements.distance.value = formatNumber(cardData.distance, 2, "km");
         cardElement.elements.elevation.value = cardData.elevation ? cardData.elevation + "°" : "";
         cardElement.elements.time.value = cardData.time ? cardData.time + "s" : "";
-        cardElement.elements.remove_btn.addEventListener("click", () => this.removeCard(cardElement));
+        cardElement.elements.remove_btn.addEventListener("click", () => this.removeCards([cardElement]));
         cardElement.dataset.elevation = cardData.elevation;
         
         if (cardData.bearing && !isNaN(cardData.bearing)) {
@@ -288,6 +347,11 @@ export class Page {
             const cellId = ev.target.closest("td").dataset.cellId;
             ev.dataTransfer.setData(Page.cellIdMimeType, cellId);
         });
+        
+        const cardId = this.#generateId();
+        cardElement.dataset.cardId = cardId;
+        this.cards[cardId] = cardData;
+        this.saveState();
         
         return cardElement;
     }
@@ -301,27 +365,28 @@ export class Page {
         return false;
     }
     
-    /** @param {HTMLElement} element */
-    removeCard(element) {
-        const tr = element.closest("tr");
-        element.remove();
-        this.removeRowIfEmpty(tr);
+    /** @param {HTMLElement[]} cardElems */
+    removeCards(cardElems) {
+        for (const cardElem of cardElems) {
+            const tr = cardElem.closest("tr");
+            delete this.cards[cardElem.dataset.cardId];
+            cardElem.remove();
+            if (!this.removeRowIfEmpty(tr)) {
+                this.updateRowCursors(tr);
+            }
+        }
         this.#updateTableFooter();
-        this.updateRowCursors(tr);
+        this.saveState();
+
     }
     
     removeConfirmed() {
-        for (let card of this.cardsTable.querySelectorAll(".card")) {
-            if (card.elements.confirmed.checked) {
-                this.removeCard(card);
-            }
-        }
+        this.removeCards([...this.cardsTable.querySelectorAll(".card")]
+            .filter(card => card.elements.confirmed.checked));
     }
 
     removeAll() {
-        for (let card of this.cardsTable.querySelectorAll(".card")) {
-            this.removeCard(card);
-        }
+        this.removeCards([...this.cardsTable.querySelectorAll(".card")]);
     }
 
     /** @param {HTMLTableRowElement} tr */
@@ -379,8 +444,36 @@ export class Page {
                 }
             }
         }
-        this.#updateTableFooter();
+        this.saveState();
     }
+    
+    #debounce(fn, delay) {
+        let timer;
+        return (...args) => {
+            clearTimeout(timer);
+            timer = setTimeout(() => fn(...args), delay);
+        };
+    }
+    
+    saveState() {
+        if (!this.loading)
+            this.#saveStateDebounced();
+    }
+    #saveStateDebounced = this.#debounce(() => {
+        const state = {
+            inputs: this.#getInputData(),
+            cards: this.cards,
+            confirmed: [...this.cardsTable.querySelectorAll(".card")]
+                .filter(card => card.elements.confirmed.checked)
+                .map(card => card.dataset.cardId),
+            rows: [...this.cardsTable.querySelectorAll("tr")]
+                .map(tr => [...tr.querySelectorAll(".card-column")]
+                    .map(td => td.querySelector(".card")?.dataset.cardId || null)),
+            theme: document.getElementById("theme-form").elements.theme.value
+        };
+        localStorage.setItem("ironSightsState", JSON.stringify(state));
+    }, 300);
 }
 
-globalThis.page = new Page();
+const savedState = localStorage.getItem("ironSightsState");
+globalThis.page = new Page(savedState ? JSON.parse(savedState) : null);
