@@ -1,4 +1,5 @@
 ﻿import { SvgBuilder } from "./svg.js";
+import { generateId } from "./utils.js";
 
 /**
  * @typedef CardData
@@ -309,10 +310,6 @@ export class Page {
         document.getElementById("cards-table").tFoot.classList.toggle("hidden", !hasRows);
     }
     
-    #generateId() {
-        return Math.random().toString(36).slice(2);
-    }
-
     static cellIdMimeType = "application/x-iron-sights-cell-id";
     addRow() {
         const tr = this.rowTemplate.cloneNode(true);
@@ -327,7 +324,7 @@ export class Page {
             .forEach(chk => chk.checked = confirmInput.checked));
         
         tr.querySelectorAll(".card-column").forEach(td => {
-            const cellId = this.#generateId();
+            const cellId = generateId();
             td.dataset.cellId = cellId;
             td.classList.add("cell-id-" + cellId);
             
@@ -404,7 +401,7 @@ export class Page {
             ev.dataTransfer.setData(Page.cellIdMimeType, cellId);
         });
         
-        const cardId = this.#generateId();
+        const cardId = generateId();
         cardElement.dataset.cardId = cardId;
         this.cards[cardId] = cardData;
         this.saveState();

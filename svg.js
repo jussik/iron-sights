@@ -1,27 +1,59 @@
-﻿export class SvgBuilder {
-    xmlns = "http://www.w3.org/2000/svg";
+﻿import { generateId } from "./utils.js";
+
+export class SvgBuilder {
     /** @type SVGSVGElement */
     svg;
+    /** @type SVGGElement */
+    g;
 
     /** y-position of 0deg in elevation svg */
     yOffset = 65;
 
     /** @param {SVGSVGElement?} svg */
     constructor(svg) {
-        this.svg = svg ?? document.createElementNS(this.xmlns, "svg");
+        if (svg != null) {
+            this.svg = svg;
+            this.g = svg.querySelector("g");
+        } else {
+            this.svg = this.createElement("svg");
+            this.g = this.createElement("g");
+            this.g.setAttribute("id", "g_" + generateId());
+            this.svg.appendChild(this.g);
+        }
+    }
+    
+    createElement(name, attrs) {
+        const elem = document.createElementNS("http://www.w3.org/2000/svg", name);
+        if (attrs) {
+            this.setAttrs(elem, attrs);
+        }
+        return elem;
     }
 
     append(name, attrs) {
-        const elem = document.createElementNS(this.xmlns, name);
+        const elem = this.createElement(name);
         this.setAttrs(elem, attrs);
-        this.svg.appendChild(elem);
+        this.g.appendChild(elem);
         return elem;
     }
 
     setAttrs(elem, attrs) {
         for (let attr in attrs) {
-            elem.setAttributeNS(null, attr, attrs[attr]);
+            const value = attrs[attr];
+            if (value == null)
+                elem.removeAttributeNS(null, attr);
+            else
+                elem.setAttributeNS(null, attr, value);
         }
+    }
+    
+    /** @returns {SVGSVGElement} */
+    createSubViewBox() {
+        const subSvg = this.createElement("svg");
+        const use = this.createElement("use");
+        this.setAttrs(use, { href: "#" + this.g.getAttribute("id") });
+        subSvg.appendChild(use);
+        return subSvg;
     }
 
     static generateElevationSvg() {
@@ -31,10 +63,7 @@
     }
 
     generateElevationSvg() {
-        const svg = this.svg;
         const yOffset = this.yOffset;
-
-        this.setAttrs(svg, { viewBox: "0 0 20 70" });
 
         const rect = (mid) => {
             this.append("rect", {
@@ -122,7 +151,23 @@
             class: "elevation-cursor-right hidden",
             "data-transform-template": "translate(20, $) scale(-1, 1)"
         });
-        return svg;
+        
+        const defs = this.createElement("defs");
+        this.svg.appendChild(defs);
+        defs.appendChild(this.g);
+        
+        const viewBox = this.createSubViewBox();
+        this.setAttrs(viewBox, {
+            class: "main-view-box",
+            overflow: "hidden",
+            x: 0,
+            y: 0,
+            width: 20,
+            height: 25
+        });
+        this.svg.appendChild(viewBox);
+        
+        return this.svg;
     }
 
     /**
@@ -139,7 +184,6 @@
      * @param {number?} rightDegs
      */
     updateElevationCursors(leftDegs, rightDegs) {
-        const svg = this.svg;
         const minVbHeight = 25;
         const yOffset = this.yOffset;
 
@@ -179,10 +223,87 @@
             vbTop = avgY + minVbHeight/2;
             vbBottom = avgY - minVbHeight/2;
         }
+        
+        let vbHeight = vbTop - vbBottom;
+        const maxVbHeight = 38;
+        
+        let mainViewBox = this.svg.querySelector("svg.main-view-box");
+        if (vbHeight > maxVbHeight) {
+            /*
+             * Indicator is split when >maxVbHeight:
+             * <svg>
+             *  <defs><g id="g_...">...</g></defs>
+             *  <svg class="main-view-box" viewBox="..."><use href="#g_..." /></svg>
+             *  <svg class="alt-view-box" viewBox="..."><use href="#g_..." /></svg>
+             *  <g class="view-box-splitter"><line ... /><line ... /></g>
+             * </svg>
+             */
+            const subVbHeight = maxVbHeight / 2;
+            this.setAttrs(mainViewBox, {
+                viewBox: `0 ${yOffset - vbTop} 20 ${subVbHeight}`,
+                y: 0,
+                height: subVbHeight
+            });
 
-        this.setAttrs(svg, { viewBox: `0 ${yOffset - vbTop} 20 ${vbTop - vbBottom}` });
+            // split into 2 <use>s, one for each cursor, both minVbHeight tall
+            let altViewBox = this.svg.querySelector("svg.alt-view-box");
+            if (altViewBox == null) {
+                altViewBox = mainViewBox.cloneNode(true);
+                altViewBox.classList.replace("main-view-box", "alt-view-box");
+                this.svg.appendChild(altViewBox);
+            }
+
+            let splitterG = this.svg.querySelector("g.view-box-splitter");
+            if (splitterG == null)
+            {
+                // splitter
+                splitterG = this.createElement("g", { class: "view-box-splitter" });
+                const splitterWidth = 1.5;
+                let splitterAttrs = {
+                    x1: 0,
+                    y1: subVbHeight - splitterWidth/2,
+                    x2: 20,
+                    y2: subVbHeight + splitterWidth/2,
+                    stroke: "light-dark(#ccc, #666)",
+                    "stroke-width": splitterWidth,
+                    class: "alt-view-box-splitter"
+                };
+                let splitter = this.createElement("line", splitterAttrs);
+                let splitter2 = this.createElement("line", {
+                    ...splitterAttrs,
+                    stroke: "light-dark(#aaa, #333)",
+                    "stroke-dasharray": ".75 2"
+                });
+                splitterG.appendChild(splitter);
+                splitterG.appendChild(splitter2);
+                this.svg.appendChild(splitterG);
+            }
+            
+            // swap splitter angle to give more space to side with cursor
+            this.setAttrs(splitterG, {
+                transform: leftDegs > rightDegs ? "scale(-1 1) translate(-20 0)" : null
+            });
+            
+            this.setAttrs(altViewBox, {
+                viewBox: `0 ${yOffset - vbBottom - subVbHeight} 20 ${subVbHeight}`,
+                y: maxVbHeight - subVbHeight
+            });
+            vbHeight = maxVbHeight;
+        } else {
+            // single <use>, remove alt viewBox and splitter
+            this.svg.querySelectorAll(":scope > .alt-view-box, :scope > .view-box-splitter")
+                .forEach(s => this.svg.removeChild(s));
+            
+            this.setAttrs(mainViewBox, {
+                viewBox: `0 ${yOffset - vbTop} 20 ${vbHeight}`,
+                y: 0,
+                height: vbHeight
+            });
+        }
+        
+        this.setAttrs(this.svg, { viewBox: `0 0 20 ${vbHeight}` });
         const applyCursor = (selector, degs) => {
-            const elem = svg.querySelector(selector);
+            const elem = this.svg.querySelector(selector);
             elem.classList.toggle("hidden", degs == null);
             if (degs != null) {
                 const template = elem.dataset.transformTemplate;
@@ -193,7 +314,7 @@
         }
         applyCursor(".elevation-cursor-left", leftDegs);
         applyCursor(".elevation-cursor-right", rightDegs);
-        svg.parentElement.style.height = (vbTop - vbBottom) * 5 + "px";
+        this.svg.parentElement.style.height = vbHeight * 5 + "px";
     }
 
     /** @param {number} bearing */
