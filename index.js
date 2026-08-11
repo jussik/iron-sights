@@ -391,8 +391,9 @@ export class Page {
         cardElement.elements.remove_btn.addEventListener("click", () => this.removeCards([cardElement]));
         cardElement.dataset.elevation = cardData.elevation;
         
-        if (cardData.bearing && !isNaN(cardData.bearing)) {
-            const compassSvg = SvgBuilder.generateCompassSvg(+cardData.bearing);
+        const bearing = parseDecimal(cardData.bearing);
+        if (bearing != null) {
+            const compassSvg = SvgBuilder.generateCompassSvg(bearing);
             cardElement.querySelector(".card-background > .card-compass").appendChild(compassSvg);
         }
         

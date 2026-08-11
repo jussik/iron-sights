@@ -90,7 +90,7 @@ export class SvgBuilder {
                 cx: 3,
                 cy: yOffset - mid,
                 r: 0.7,
-                fill: "rgba(255,128,0,0.6)",
+                fill: "rgba(184,145,83,0.5)",
                 stroke: "rgba(0,0,0,0.6)",
                 "stroke-width": 0.2
             };
@@ -140,7 +140,7 @@ export class SvgBuilder {
         const cursor = {
             class: "elevation-cursor-left hidden",
             d: "M0,-1 h1.75 l1.5,.5 v.4 l-1.5,.5 h-1.75",
-            fill: "red",
+            fill: "#eb3",
             stroke: "rgba(0,0,0,0.6)",
             "stroke-width": 0.2,
             "data-transform-template": "translate(0, $)"
