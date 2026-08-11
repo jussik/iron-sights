@@ -233,7 +233,7 @@ export class Page {
         const distanceInput = this.inputsForm.elements.distance;
         
         const numericValue = parseDecimal(distanceInput.value, true);
-        if (isNaN(numericValue) || numericValue <= 0 || numericValue > 30) {
+        if (numericValue != null && (isNaN(numericValue) || numericValue <= 0 || numericValue > 30)) {
             distanceInput.setCustomValidity("Must be a number >0 and ≤30");
             return;
         }
@@ -249,7 +249,7 @@ export class Page {
         const bearingInput = this.inputsForm.elements.bearing;
         
         const numericValue = parseDecimal(bearingInput.value, true);
-        if (isNaN(numericValue) || numericValue < 0 || numericValue >= 360) {
+        if (numericValue != null && (isNaN(numericValue) || numericValue < 0 || numericValue >= 360)) {
             bearingInput.setCustomValidity("Must be a number ≥0 and <360");
         } else {
             bearingInput.setCustomValidity("");
@@ -382,7 +382,7 @@ export class Page {
         /** @type HTMLFormElement */
         const cardElement = this.cardTemplate.cloneNode(true);
         cardElement.elements.ammo.value = cardData.ammo;
-        cardElement.elements.charges.value = `ǀ${cardData.charges}` + "ǁ ".repeat(cardData.charges - 1) + "ǀ";
+        cardElement.elements.charges.value = `[${cardData.charges}x]`;
         cardElement.elements.target.value = cardData.target;
         cardElement.elements.bearing.value = formatNumber(cardData.bearing, 1, "°");
         cardElement.elements.distance.value = formatNumber(cardData.distance, 2, "km");
