@@ -104,6 +104,14 @@
             justify-content: space-between;
             z-index: 2;
         }
+        .card > div:not(.card-background) > * {
+            max-width: 120px;
+            overflow: hidden;
+            max-height: 39px;
+        }
+        .card .nowrap {
+            white-space: nowrap;
+        }
         
         .dragging .footer-drop-target {
             height: 30px;
@@ -154,11 +162,11 @@
         <form id="inputs" autocomplete="off">
             <label>
                 <span>Target</span>
-                <input type="text" name="target" autofocus>
+                <input type="text" name="target" autofocus maxlength="25">
             </label>
             <label>
                 <span>Ammo</span>
-                <input type="text" name="ammo" list="ammo-types" value="EMPT">
+                <input type="text" name="ammo" list="ammo-types" value="EMPT" maxlength="7">
                 <datalist id="ammo-types">
                     <option value="EMPT"></option>
                     <option value="AP"></option>
@@ -305,8 +313,8 @@
                 </div>
                 <div class="card-heading">
                     <span>
-                        [<output name="charges"></output>]
-                        <output name="ammo"></output>
+                        <output name="ammo" class="nowrap"></output>
+                        <output name="charges" class="nowrap"></output>
                     </span>
                     <output name="target"></output>
                 </div>

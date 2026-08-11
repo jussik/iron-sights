@@ -382,7 +382,7 @@ export class Page {
         /** @type HTMLFormElement */
         const cardElement = this.cardTemplate.cloneNode(true);
         cardElement.elements.ammo.value = cardData.ammo;
-        cardElement.elements.charges.value = cardData.charges;
+        cardElement.elements.charges.value = `ǀ${cardData.charges}` + "ǁ ".repeat(cardData.charges - 1) + "ǀ";
         cardElement.elements.target.value = cardData.target;
         cardElement.elements.bearing.value = formatNumber(cardData.bearing, 1, "°");
         cardElement.elements.distance.value = formatNumber(cardData.distance, 2, "km");
