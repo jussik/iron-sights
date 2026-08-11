@@ -32,6 +32,31 @@ const maxFlightTimes = [
     42.9
 ];
 
+/**
+ * @param {string|number|null} str
+ * @param {boolean} [allowNaN]
+ */
+function parseDecimal(str, allowNaN = false) {
+    if (str == null || str === "") return null;
+    if (typeof str === "number") return str;
+    if (typeof str !== "string") return null;
+    
+    const val = parseFloat(str.replaceAll(",", "."));
+    if (allowNaN)
+        return val;
+    return isNaN(val) ? null : val;
+}
+
+/**
+ * @param {number|null} value
+ * @param {number} min
+ * @param {number} max
+ * @returns {number|null}
+ */
+function clamp(value, min, max) {
+    return value == null ? null : Math.min(Math.max(value, min), max);
+}
+
 export class Page {
     /** @type {HTMLFormElement} */
     inputsForm = document.getElementById("inputs");
@@ -44,7 +69,6 @@ export class Page {
     
     loading = true;
     minCharges = 1;
-    chargeOffset = 0;
     
     /** @type {Record<string, CardData>} */
     cards = {};
@@ -54,17 +78,20 @@ export class Page {
         this.#loadState(savedState);
         
         const inputs = this.#getInputData();
-        this.minCharges = this.#getMinCharges(inputs);
-        this.chargeOffset = inputs.charges - this.minCharges;
-        this.#minChargesChanged(inputs, this.minCharges);
+        this.#setMinCharges(this.#getMinCharges(inputs));
         this.#updateElevation(inputs);
         
         this.inputsForm.elements.distance.addEventListener("input",
-            () => this.#distanceChanged(this.#getInputData()));
+            () => {
+                this.#updateDistanceValidity();
+                this.#distanceChanged(this.#getInputData());
+            });
         this.inputsForm.elements.maxElevation.addEventListener("input",
             () => this.#distanceChanged(this.#getInputData()));
         this.inputsForm.elements.chargeset.addEventListener("change",
-            () => this.#chargesChanged(this.#getInputData()));
+            () => this.#updateElevation(this.#getInputData()));
+        this.inputsForm.elements.bearing.addEventListener("input",
+            () => this.#updateBearingValidity());
         this.inputsForm.addEventListener("submit",
             ev => this.submit(ev));
         document.getElementById("clear-confirmed").addEventListener("click",
@@ -72,6 +99,9 @@ export class Page {
         document.getElementById("clear-all").addEventListener("click",
             () => this.removeAll());
         document.addEventListener("change", () => this.saveState());
+
+        this.#updateDistanceValidity();
+        this.#updateBearingValidity();
         
         this.#registerFooterDropTargets();
         
@@ -110,6 +140,7 @@ export class Page {
                     }
                 }
             }
+            this.updateRowCursors(tr);
         }
         
         if (savedState.theme)
@@ -118,47 +149,44 @@ export class Page {
     
     /** @param {CardData} inputs */
     #getMinCharges(inputs) {
-        return this.#getChargesAtElevation(inputs.distance, "60");
+        return this.#getChargesAtElevation(inputs.distance, 60);
     }
 
     /**
-     * @param {string} distance
-     * @param {string} maxElevation
+     * @param {number|string} distance
+     * @param {number|string} maxElevation
      * @returns {number|null}
      */
     #getChargesAtElevation(distance, maxElevation) {
-        if (!maxElevation)
+        maxElevation = clamp(parseDecimal(maxElevation), 0, 60);
+        if (maxElevation === null)
             return null;
         const ratio = 60 / maxElevation;
-        return Math.min(Math.max(Math.ceil(ratio * (distance || 0) / 5), 1), 6);
+        return clamp(Math.ceil(ratio * (parseDecimal(distance) ?? 0) / 5), 1, 6);
     }
 
     /** @param {CardData} inputs */
     #distanceChanged(inputs) {
         const newMinCharges = this.#getMinCharges(inputs);
         if (newMinCharges !== this.minCharges) {
-            this.#minChargesChanged(inputs, newMinCharges);
+            this.#setMinCharges(newMinCharges);
             inputs = this.#getInputData();
         }
-        const recommendedCharges = this.#getChargesAtElevation(inputs.distance, inputs.maxElevation);
-        if (recommendedCharges != null && +inputs.charges !== recommendedCharges) {
+        
+        const maxElevation = parseDecimal(inputs.maxElevation);
+        const recommendedCharges = maxElevation != null
+            ? this.#getChargesAtElevation(inputs.distance, maxElevation)
+            : this.minCharges;
+        if (+inputs.charges !== recommendedCharges) {
             this.inputsForm.elements.charges.value = recommendedCharges;
             inputs = this.#getInputData();
         }
+        
         this.#updateElevation(inputs);
     }
-
-    /** @param {CardData} inputs */
-    #chargesChanged(inputs) {
-        this.chargeOffset = inputs.charges - this.minCharges;
-        this.#updateElevation(inputs);
-    }
-
-    /**
-     * @param {CardData} inputs
-     * @param {number} newMinCharges
-     */
-    #minChargesChanged(inputs, newMinCharges) {
+    
+    /** @param {number} newMinCharges */
+    #setMinCharges(newMinCharges) {
         this.minCharges = newMinCharges;
         const chargeInputs = this.inputsForm.elements.charges;
         for (/** @type HTMLInputElement */ const chargeInput of chargeInputs) {
@@ -166,24 +194,24 @@ export class Page {
             chargeInput.disabled = disabled;
             chargeInput.parentElement.classList.toggle("disabled", disabled);
         }
-        chargeInputs.value = Math.min(newMinCharges + this.chargeOffset, 6);
+        chargeInputs.value = clamp(+chargeInputs.value, newMinCharges, 6);
     }
 
     /** @param {CardData} inputs */
     #updateElevation(inputs) {
-        const distance = inputs.distance;
-        
         /** @type {number | null} */
         let elevationValue = null;
         let elevation = "";
         let time = "";
-        if (distance !== "" && !isNaN(distance)) {
+        let invalidElevation = false;
+        if (this.inputsForm.elements.distance.validity.valid) {
             const charges = inputs.charges;
-            elevationValue = distance * 12 / charges;
+            elevationValue = parseDecimal(inputs.distance) * 12 / charges;
             elevation = elevationValue.toFixed(2);
-            if (elevation > 60) {
+            if (elevationValue > 60) {
                 elevation = "MAX";
                 time = "MAX";
+                invalidElevation = true;
             } else {
                 const maxTime = maxFlightTimes[inputs.charges - 1];
                 time = Math.round(maxTime * elevationValue / 60);
@@ -191,15 +219,45 @@ export class Page {
         }
         this.inputsForm.elements.elevation.value = elevation;
         this.inputsForm.elements.time.value = time;
+        
+        if (invalidElevation) {
+            this.inputsForm.elements.distance.dataset.invalidElevation = "true";
+        } else {
+            delete this.inputsForm.elements.distance.dataset.invalidElevation;
+        }
+        this.#updateDistanceValidity();
+    }
+
+    #updateDistanceValidity() {
+        const distanceInput = this.inputsForm.elements.distance;
+        
+        const numericValue = parseDecimal(distanceInput.value, true);
+        if (isNaN(numericValue) || numericValue <= 0 || numericValue > 30) {
+            distanceInput.setCustomValidity("Must be a number >0 and ≤30");
+            return;
+        }
+        
+        if (distanceInput.dataset.invalidElevation === "true") {
+            distanceInput.setCustomValidity("Invalid elevation result");
+        } else {
+            distanceInput.setCustomValidity("");
+        }
+    }
+
+    #updateBearingValidity() {
+        const bearingInput = this.inputsForm.elements.bearing;
+        
+        const numericValue = parseDecimal(bearingInput.value, true);
+        if (isNaN(numericValue) || numericValue < 0 || numericValue >= 360) {
+            bearingInput.setCustomValidity("Must be a number ≥0 and <360");
+        } else {
+            bearingInput.setCustomValidity("");
+        }
     }
 
     /** @returns {CardData} */
     #getInputData() {
         const data = Object.fromEntries(new FormData(this.inputsForm));
-        // support commas as decimals
-        data.bearing = data.bearing.replaceAll(",", ".");
-        data.distance = data.distance.replaceAll(",", ".");
-        data.maxElevation = data.maxElevation.replaceAll(",", ".");
         // outputs not included in FormData
         data.elevation = this.inputsForm.elements.elevation.value;
         data.time = this.inputsForm.elements.time.value;
@@ -320,10 +378,8 @@ export class Page {
     /** @param {CardData?} cardData */
     createCard(cardData) {
         function formatNumber(number, fractionDigits, unit) {
-            const value = parseFloat(number);
-            return isNaN(value)
-                ? ""
-                : value.toFixed(fractionDigits) + (unit || "");
+            const value = parseDecimal(number);
+            return value == null ? "" : value.toFixed(fractionDigits) + (unit || "");
         }
         
         /** @type HTMLFormElement */
@@ -460,6 +516,7 @@ export class Page {
             this.#saveStateDebounced();
     }
     #saveStateDebounced = this.#debounce(() => {
+        /** @type {PageState} */
         const state = {
             inputs: this.#getInputData(),
             cards: this.cards,
