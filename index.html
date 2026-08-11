@@ -3,6 +3,11 @@
     <title>Iron Sights</title>
     <meta id="theme-meta" name="color-scheme" content="light dark">
     <style>
+        :root {
+            --card-border: 1px solid light-dark(#aaa, #666);
+            --card-border-radius: 4px;
+            --card-background-color: light-dark(#eee8dd, #444);
+        }
         body {
             font-family: sans-serif;
             margin: 0;
@@ -69,9 +74,9 @@
             box-sizing: border-box;
             margin: 0;
             padding: 5px;
-            border: 1px solid light-dark(#aaa, #666);
-            border-radius: 4px;
-            background-color: light-dark(#eee8dd, #444);
+            border: var(--card-border);
+            border-radius: var(--card-border-radius);
+            background-color: var(--card-background-color);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -97,6 +102,23 @@
             display: flex;
             justify-content: space-between;
             z-index: 2;
+        }
+        
+        .dragging .footer-drop-target {
+            height: 30px;
+            opacity: 0.5;
+            border: var(--card-border);
+            border-radius: var(--card-border-radius);
+            background-color: var(--card-background-color);
+        }
+        .dragging .card-column:empty {
+            opacity: 0.5;
+            border: var(--card-border);
+            border-radius: var(--card-border-radius);
+            background-color: var(--card-background-color);
+        }
+        .dragging .footer-buttons {
+            display: none;
         }
         
         .svg-container {
@@ -245,8 +267,15 @@
             </tbody>
             <tfoot class="hidden">
             <tr>
+                <td class="footer-drop-target"></td>
+                <td></td>
+                <td class="footer-drop-target"></td>
+                <td></td>
+            </tr>
+            <tr class="footer-buttons">
                 <td colspan="3">
                     <button type="button" id="clear-confirmed">Remove confirmed</button>
+                    <button type="button" id="clear-all">Remove all</button>
                 </td>
             </tr>
             </tfoot>
@@ -269,7 +298,7 @@
         </template>
         
         <template id="card-template">
-            <form class="card" autocomplete="off">
+            <form class="card" autocomplete="off" draggable="true">
                 <div class="card-background">
                     <div class="card-compass"></div>
                 </div>

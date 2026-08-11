@@ -53,6 +53,10 @@ export class Page {
             ev => this.submit(ev));
         document.getElementById("clear-confirmed").addEventListener("click",
             () => this.removeConfirmed());
+        document.getElementById("clear-all").addEventListener("click",
+            () => this.removeAll());
+        
+        this.#registerFooterDropTargets();
         
         const themeForm = document.getElementById("theme-form");
         const themeMeta = document.getElementById("theme-meta");
@@ -63,9 +67,14 @@ export class Page {
     
     /** @param {CardData} inputs */
     #getMinCharges(inputs) {
-        return this.#getChargesAtElevation(inputs.distance, 60);
+        return this.#getChargesAtElevation(inputs.distance, "60");
     }
-    
+
+    /**
+     * @param {string} distance
+     * @param {string} maxElevation
+     * @returns {number|null}
+     */
     #getChargesAtElevation(distance, maxElevation) {
         if (!maxElevation)
             return null;
@@ -145,12 +154,53 @@ export class Page {
         data.time = this.inputsForm.elements.time.value;
         return data;
     }
+
+    #registerFooterDropTargets() {
+        document.querySelectorAll("#cards-table > tfoot td.footer-drop-target").forEach(td => {
+            const cellIndex = [...td.parentElement.children].indexOf(td);
+            td.addEventListener("dragover", ev => {
+                if (this.#getDraggedCell(ev)) {
+                    ev.preventDefault();
+                }
+            });
+            td.addEventListener("drop", ev => {
+                const draggedCell = this.#getDraggedCell(ev);
+                if (draggedCell) {
+                    ev.preventDefault();
+                    const tr = this.addRow();
+                    const targetCell = tr.children[cellIndex];
+                    this.#moveCardToCell(draggedCell, targetCell);
+                }
+            });
+        });
+        
+        document.addEventListener("dragstart", (ev) => {
+            if(ev.dataTransfer.getData(Page.cellIdMimeType)) {
+                document.body.classList.add("dragging");
+            }
+        });
+        document.addEventListener("dragend", (ev) => {
+            if(ev.dataTransfer.getData(Page.cellIdMimeType)) {
+                document.body.classList.remove("dragging");
+            }
+        });
+    }
+    
+    /** @param {DragEvent} ev */
+    #getDraggedCell(ev) {
+        const draggedCellId = ev.dataTransfer.getData(Page.cellIdMimeType);
+        if (draggedCellId) {
+            return this.cardsTable.querySelector(`.cell-id-${draggedCellId}`);
+        }
+        return null;
+    }
     
     #updateTableFooter() {
         const hasRows = this.cardsTable.childElementCount > 0;
         document.getElementById("cards-table").tFoot.classList.toggle("hidden", !hasRows);
     }
 
+    static cellIdMimeType = "application/x-iron-sights-cell-id";
     addRow() {
         const tr = this.rowTemplate.cloneNode(true);
         
@@ -163,13 +213,52 @@ export class Page {
             .querySelectorAll(".confirmed_chk")
             .forEach(chk => chk.checked = confirmInput.checked));
         
+        tr.querySelectorAll(".card-column").forEach(td => {
+            const cellId = Math.random().toString(36).slice(2);
+            td.dataset.cellId = cellId;
+            td.classList.add("cell-id-" + cellId);
+            
+            td.addEventListener("dragover", ev => {
+                const draggedCell = this.#getDraggedCell(ev);
+                if (draggedCell && draggedCell !== td) {
+                    ev.preventDefault();
+                }
+            });
+            
+            td.addEventListener("drop", ev => {
+                const draggedCell = this.#getDraggedCell(ev);
+                if (draggedCell) {
+                    ev.preventDefault();
+                    this.#moveCardToCell(draggedCell, td);
+                }
+            });
+        });
+        
         this.cardsTable.appendChild(tr);
         return tr;
     }
     
     /**
-     * @param {CardData?} cardData
+     * @param {HTMLTableCellElement} srcTd
+     * @param {HTMLTableCellElement} targetTd
      */
+    #moveCardToCell(srcTd, targetTd) {
+        const srcCard = srcTd.querySelector(".card");
+        const targetCard = targetTd.querySelector(".card");
+
+        targetTd.appendChild(srcCard);
+        if (targetCard != null) {
+            srcTd.appendChild(targetCard); // swap
+        }
+
+        this.updateRowCursors(targetTd.closest("tr"));
+        const srcTr = srcTd.closest("tr");
+        if (!this.removeRowIfEmpty(srcTr)) {
+            this.updateRowCursors(srcTr);
+        }
+    }
+    
+    /** @param {CardData?} cardData */
     createCard(cardData) {
         function formatNumber(number, fractionDigits, unit) {
             const value = parseFloat(number);
@@ -195,16 +284,28 @@ export class Page {
             cardElement.querySelector(".card-background > .card-compass").appendChild(compassSvg);
         }
         
+        cardElement.addEventListener("dragstart", ev => {
+            const cellId = ev.target.closest("td").dataset.cellId;
+            ev.dataTransfer.setData(Page.cellIdMimeType, cellId);
+        });
+        
         return cardElement;
+    }
+    
+    /** @param {HTMLTableRowElement} tr */
+    removeRowIfEmpty(tr) {
+        if (!tr.querySelector(":scope > td.card-column:not(:empty)")) {
+            tr.remove();
+            return true;
+        }
+        return false;
     }
     
     /** @param {HTMLElement} element */
     removeCard(element) {
         const tr = element.closest("tr");
         element.remove();
-        if (!tr.querySelector(":scope > td.card-column:not(:empty)")) {
-            tr.remove();
-        }
+        this.removeRowIfEmpty(tr);
         this.#updateTableFooter();
         this.updateRowCursors(tr);
     }
@@ -217,10 +318,17 @@ export class Page {
         }
     }
 
+    removeAll() {
+        for (let card of this.cardsTable.querySelectorAll(".card")) {
+            this.removeCard(card);
+        }
+    }
+
     /** @param {HTMLTableRowElement} tr */
     updateRowCursors(tr) {
         function getElevation(index) {
-           const val = tr.querySelector(`:scope > td:nth-child(${index}) .card`)?.dataset.elevation;
+           const val = tr.querySelector(`:scope > td:nth-child(${index}) .card`)
+               ?.dataset.elevation;
            return val ? parseFloat(val) : null;
         }
         SvgBuilder.updateElevationCursors(
